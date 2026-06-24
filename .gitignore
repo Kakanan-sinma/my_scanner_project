@@ -1,0 +1,3 @@
+behavior_scanner
+*.o
+test_env/
