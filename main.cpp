@@ -3,11 +3,13 @@
 #include <string>
 #include "modules/permission_check.hpp"
 #include "modules/pattern_check.hpp"
+#include "modules/hash_check.hpp"
 
 namespace fs = std::filesystem;
 
 void scanDirectory(const std::string& targetPath){
 	std::cout << "[*] Starting behavioral scan in: " << targetPath << "\n";
+	std::cout << "-----------------------------------------------------\n";
 	int suspiciousCount = 0;
 
 	try{
@@ -26,6 +28,14 @@ void scanDirectory(const std::string& targetPath){
 
 				if(isMalicious){
 					suspiciousCount++;
+
+					std::string file_str_path = entry.path().string();
+					std::string file_sha256 = calculate_file_hash(file_str_path, "sha256");
+
+					std::cout << "[!] SUSPICIOUS: " << file_str_path << "\n";
+					std::cout << "     [+] SHA-256: " << file_sha256 << "\n";
+					std::cout << "-----------------------------------------------\n";
+
 				}
 			}
 		}
