@@ -50,3 +50,24 @@ std::string calculate_file_hash(const std::string& file_path, const std::string&
 	}
 	return ss.str();
 }
+
+std::unordered_set<std::string> load_hash_list(const std::string& hash_file_path){
+	std::unordered_set<std::string> hash_set;
+	std::ifstream file(hash_file_path);
+	if(!file.is_open()){
+		std::cerr << "[-] Warning: Could not open hash list file: " << hash_file_path << "\n";
+		return hash_set;
+	}
+	std::string line;
+	while(std::getline(file, line)){
+		if(!line.empty()){
+			hash_set.insert(line);
+		}
+	}
+	std::cout << "[*] Loaded " << hash_set.size() << " signature hash(es) from " << hash_file_path << "\n";
+	return hash_set;
+}
+
+bool is_known_malware_hash(const std::string& file_hash, const std::unordered_set<std::string>& known_hashes){
+	return known_hashes.find(file_hash) != known_hashes.end();
+}

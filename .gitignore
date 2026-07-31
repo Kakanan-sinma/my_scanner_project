@@ -1,3 +1,8 @@
+#Ignore generated/downloaded files
+hash_list.txt
+*.zip
+*.txt.tmp
+
+#Ignore compiled binaries and objects
 behavior_scanner
 *.o
-test_env/
