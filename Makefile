@@ -1,6 +1,6 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall
-LIBS = -lcrypto
+CXXFLAGS = -std=c++17 -Wall -pthread
+LIBS = -lcrypto -lpthread
 TARGET = behavior_scanner
 OBJS = main.o permission_check.o pattern_check.o hash_check.o
 
