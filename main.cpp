@@ -1,4 +1,5 @@
 #include <iostream>
+#include <fstream>
 #include <filesystem>
 #include <string>
 #include <unordered_set>
@@ -8,6 +9,9 @@
 #include <mutex>
 #include <atomic>
 #include <condition_variable>
+#include <chrono>
+#include <ctime>
+#include <iomanip>
 
 #include "modules/permission_check.hpp"
 #include "modules/pattern_check.hpp"
@@ -15,7 +19,58 @@
 
 namespace fs = std::filesystem;
 
-std::mutex coutMutex;
+class Logger{
+private:
+	std::ofstream logFile;
+	std::mutex logMutex;
+
+	std::string getCurrentTimestamp(){
+		auto now = std::chrono::system_clock::now();
+		auto in_time_t = std::chrono::system_clock::to_time_t(now);
+		std::stringstream ss;
+		ss << std::put_time(std::localtime(&in_time_t), "%Y-%m-%d %H:%M:%S");
+		return ss.str();
+	}
+public:
+	bool open(const std::string& filename){
+		std::lock_guard<std::mutex> lock(logMutex);
+		logFile.open(filename, std::ios::out | std::ios::app);
+		if(logFile.is_open()){
+			logFile << "\n=====================================================\n";
+			logFile << "[*] SCAN SESSION STARTED AT: " << getCurrentTimestamp() << "\n";
+			logFile << "=====================================================\n";
+			return true;
+		}
+		return false;
+	}
+
+	void logAlert(const std::string& message){
+		std::lock_guard<std::mutex> lock(logMutex);
+
+		std::cout << message;
+
+		if(logFile.is_open()){
+			logFile << "[" << getCurrentTimestamp() << "] " << message;
+			logFile.flush();
+		}
+	}
+
+	void close(){
+		std::lock_guard<std::mutex> lock(logMutex);
+		if(logFile.is_open()){
+			logFile << "[*] SCAN SESSION COMPLETED AT: " << getCurrentTimestamp() << "\n";
+			logFile << "======================================================\n\n";
+			logFile.close();
+		}
+	}
+
+	~Logger(){
+		close();
+	}
+};
+
+Logger logger;
+
 std::mutex queueMutex;
 std::condition_variable cv;
 std::queue<fs::directory_entry> fileQueue;
@@ -38,6 +93,7 @@ void workerThread(const std::unordered_set<std::string>& knownHashes){
 			fileQueue.pop();
 		}
 		bool isMalicious = false;
+		std::stringstream alertMsg;
 
 		if(checkFileBehavior(entry)){
 			isMalicious = true;
@@ -49,20 +105,24 @@ void workerThread(const std::unordered_set<std::string>& knownHashes){
 		std::string file_str_path = entry.path().string();
 		std::string file_sha256 = calculate_file_hash(file_str_path, "sha256");
 
-		if(is_known_malware_hash(file_sha256, knownHashes)){
-			std::lock_guard<std::mutex> lock(coutMutex);
-			std::cout << "\n[ALERT - KNOWN MALWARE HASH DETECTED!]\n";
+		bool isKnownMalware = is_known_malware_hash(file_sha256, knownHashes);
+		if(isKnownMalware){
 			isMalicious = true;
 		}
 
 		if(isMalicious){
 			suspiciousCount++;
 
-			std::lock_guard<std::mutex> lock(coutMutex);
-			std::cout << "[!] SUSPICIOUS: " << file_str_path << "\n";
-			std::cout << "	  [+] SHA-256: " << file_sha256 << "\n";
-			std::cout << "---------------------------------------------\n";
+			if(isKnownMalware){
+				alertMsg << "[ALERT - KNOWN MALWARE HASH DETECTED!]\n";
+			}
+			alertMsg << "[!] SUSPICIOUS: " << file_str_path << "\n";
+			alertMsg << "    [+] SHA-256: " << file_sha256 << "\n";
+			alertMsg << "---------------------------------------------------\n";
+
+			logger.logAlert(alertMsg.str());
 		}
+
 	}
 }
 
@@ -74,6 +134,10 @@ void scanDirectoryParallel(const std::string& targetPath, const std::unordered_s
 	std::cout << "[*] Starting parallel scan in: " << targetPath << "\n";
 	std::cout << "[*] Spawning " << numThreads << " worker threads...\n";
 	std::cout << "-----------------------------------------------------\n";
+
+	if(!logger.open("scan_report.log")){
+		std::cerr << "[-] Warning: Could not open scan_report.log for writing!\n";
+	}
 
 	std::vector<std::thread> threads;
 	for(unsigned int i = 0; i < numThreads; ++i){
@@ -91,8 +155,7 @@ void scanDirectoryParallel(const std::string& targetPath, const std::unordered_s
 			}
 		}
 	}catch(const std::exception& e){
-		std::lock_guard<std::mutex> lock(coutMutex);
-		std::cerr << "[-] Error during directory traversal: " << e.what() << "\n";
+		logger.logAlert("[-] Error during directory traversal: " + std::string(e.what()) + "\n");
 	}
 	{
 		std::lock_guard<std::mutex> lock(queueMutex);
@@ -106,7 +169,11 @@ void scanDirectoryParallel(const std::string& targetPath, const std::unordered_s
 		}
 	}
 
-	std::cout << "[*] Scan completed. Found " << suspiciousCount << " suspicious file(s).\n";
+	std::string summary = "[*] Scan completed. Found " + std::to_string(suspiciousCount) + " suspicious file(s).\n";
+	std::cout << summary;
+
+	logger.close();
+
 }
 
 

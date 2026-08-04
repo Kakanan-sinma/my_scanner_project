@@ -6,3 +6,6 @@ hash_list.txt
 #Ignore compiled binaries and objects
 behavior_scanner
 *.o
+
+#Test directory
+test_env/
