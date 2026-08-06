@@ -21,7 +21,7 @@ A multi-threaded C++17 security tool designed to detect maliious files, dynamic 
 ---
 
 ## Project Architecture
-
+```
 .
 ├── main.cpp                 # Main scanner logic & thread pool supervisor
 ├── Makefile                 # Build system configuration
@@ -36,6 +36,7 @@ A multi-threaded C++17 security tool designed to detect maliious files, dynamic 
 ├── hash_list.txt            # Local malware SHA-256 database (Git-ignored)
 └── scan_report.log          # Scan execution logs (Git-ignored)
 
+```
 
 ---
 
